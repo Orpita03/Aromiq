@@ -238,6 +238,22 @@ function Admin({ perfumes, setPerfumes }) {
       setLoadingOrders(false)
     }
   }
+  const updateOrderStatus = async (id, orderStatus) => {
+  try {
+    const res = await fetch(`/api/orders/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ orderStatus })
+    })
+    const updated = await res.json()
+    if (res.ok) {
+      setOrders(old => old.map(o => String(o.id) === String(id) ? updated : o))
+    }
+  } catch {
+    alert('Could not update order status.')
+  }
+}
 
   useEffect(() => {
     fetchOrders()
@@ -360,6 +376,19 @@ function Admin({ perfumes, setPerfumes }) {
                     </div>
                   ))}
                 </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.4rem' }}>
+  <small><b>Status:</b> {order.orderStatus || 'Pending'}</small>
+  <select
+    value={order.orderStatus || 'Pending'}
+    onChange={e => updateOrderStatus(order.id, e.target.value)}
+    style={{ padding: '0.35rem 0.6rem', borderRadius: '6px' }}
+  >
+    {['Pending', 'Processing', 'Out for Delivery', 'Delivered', 'Cancelled'].map(s => (
+      <option key={s} value={s}>{s}</option>
+    ))}
+  </select>
+</div>
+
               </div>
             ))}
           </div>

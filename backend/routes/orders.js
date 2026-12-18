@@ -62,6 +62,7 @@ router.post('/', (req, res) => {
     },
     payment,
     paymentStatus: payment === 'COD' ? 'Pay on delivery' : 'Awaiting manual verification',
+    orderStatus: 'Pending',
     sender: payment === 'COD' ? '' : sender.trim(),
     transaction: payment === 'COD' ? '' : transaction.trim(),
     items: verifiedItems,
@@ -75,6 +76,26 @@ router.post('/', (req, res) => {
 // 2. Get all orders (Admin only)
 router.get('/', requireAuth, requireAdmin, (req, res) => {
   res.json(orders);
+});
+// Update order delivery status (Admin only)
+router.patch('/:id/status', requireAuth, requireAdmin, (req, res) => {
+  const { orderStatus } = req.body;
+  const allowed = ['Pending', 'Processing', 'Out for Delivery', 'Delivered', 'Cancelled'];
+  if (!allowed.includes(orderStatus)) {
+    return res.status(400).json({ error: 'Invalid order status.' });
+  }
+
+  const order = orders.find(o => String(o.id) === String(req.params.id));
+  if (!order) {
+    return res.status(404).json({ error: 'Order not found.' });
+  }
+
+  order.orderStatus = orderStatus;
+  if (orderStatus === 'Delivered') {
+    order.paymentStatus = 'Paid';
+  }
+
+  res.json(order);
 });
 
 module.exports = router;
