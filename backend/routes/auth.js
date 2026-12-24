@@ -5,19 +5,24 @@ const { users } = require('../data/store');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+const JWT_SECRET = process.env.JWT_SECRET || 'aromiq_dev_secret_change_in_production';
 
-// Helper to create JWT cookie and return safe user data (no passwordHash)
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production'
+};
+
+// set auth cookie and send user without passwordHash
 function sendAuthSession(res, user) {
   const token = jwt.sign(
     { id: user.id, email: user.email, role: user.role },
-    process.env.JWT_SECRET,
+    JWT_SECRET,
     { expiresIn: '7d' }
   );
 
   res.cookie('aromiq_token', token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    ...COOKIE_OPTIONS,
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
   });
 
@@ -25,9 +30,9 @@ function sendAuthSession(res, user) {
   res.json({ user: safeUser });
 }
 
-// 1. Customer Signup
+// customer signup
 router.post('/signup', async (req, res) => {
-  const { name, email, phone, address, password } = req.body;
+  const { name, email, phone, address, password } = req.body || {};
 
   if (!name?.trim() || !email?.trim() || !phone?.trim() || !address?.trim() || !password) {
     return res.status(400).json({ error: 'All fields are required.' });
@@ -57,9 +62,9 @@ router.post('/signup', async (req, res) => {
   sendAuthSession(res, newUser);
 });
 
-// 2. Customer Login
+// customer login
 router.post('/customer-login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
   const normalizedEmail = email?.trim().toLowerCase();
 
   const customer = users.find(u => u.email === normalizedEmail && u.role === 'customer');
@@ -70,9 +75,9 @@ router.post('/customer-login', async (req, res) => {
   sendAuthSession(res, customer);
 });
 
-// 3. Admin Login
+// admin login
 router.post('/admin-login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
   const normalizedEmail = email?.trim().toLowerCase();
 
   const admin = users.find(u => u.email === normalizedEmail && u.role === 'admin');
@@ -83,7 +88,7 @@ router.post('/admin-login', async (req, res) => {
   sendAuthSession(res, admin);
 });
 
-// 4. Get Current Logged-In User (restores session & prefills checkout)
+// current user
 router.get('/me', requireAuth, (req, res) => {
   const user = users.find(u => u.id === req.user.id);
   if (!user) return res.status(401).json({ error: 'User not found' });
@@ -92,9 +97,9 @@ router.get('/me', requireAuth, (req, res) => {
   res.json({ user: safeUser });
 });
 
-// 5. Logout
+// logout
 router.post('/logout', (req, res) => {
-  res.clearCookie('aromiq_token');
+  res.clearCookie('aromiq_token', COOKIE_OPTIONS);
   res.json({ message: 'Signed out' });
 });
 
